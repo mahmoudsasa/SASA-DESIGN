@@ -1,0 +1,884 @@
+
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabase';
+
+const ADMIN_ID = 'd2fbddf5-f882-46ce-af52-5246bf08bf07';
+
+export default function App() {
+  const [projects, setProjects] = useState([]);
+  const [achievements, setAchievements] = useState([]);
+const [achievementTitle, setAchievementTitle] = useState('');
+const [achievementDescription, setAchievementDescription] = useState('');
+const [achievementImage, setAchievementImage] = useState(null);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('Graphic Design');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [language, setLanguage] = useState('en');
+  const [message, setMessage] = useState('');
+// WEBSITE SETTINGS
+
+const defaultSettings = {
+  id: 1,
+  site_name: 'SASA DESIGN',
+  logo_url: '',
+  hero_title: 'DESIGN YOUR VISION.',
+  hero_description: 'Welcome to SASA DESIGN. Creative graphic design and video editing crafted to make your vision stand out.',
+  about_text: 'SASA DESIGN focuses on graphic design, video editing and visual storytelling.',
+  phone: '',
+  whatsapp: '',
+  instagram_url: '',
+  facebook_url: '',
+  youtube_url: '',
+  primary_color: '#C6FF42',
+  background_color: '#090B09',
+  text_color: '#F1F2EC',
+};
+
+
+const [settings, setSettings] = useState(defaultSettings);
+useEffect(() => {
+  document.documentElement.style.setProperty('--primary-color', settings.primary_color);
+  document.documentElement.style.setProperty('--background-color', settings.background_color);
+  document.documentElement.style.setProperty('--text-color', settings.text_color);
+}, [settings.primary_color, settings.background_color, settings.text_color]);
+const [settingsLoading, setSettingsLoading] = useState(false);
+const [settingsSaving, setSettingsSaving] = useState(false);
+const [logoFile, setLogoFile] = useState(null);
+  const isAdmin = session?.user?.id === ADMIN_ID;
+
+  async function loadProjects() {
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setMessage('Could not load projects: ' + error.message);
+    } else {
+      setProjects(data || []);
+    }
+    setLoading(false);
+  }
+async function loadSettings() {
+  setSettingsLoading(true);
+
+  const { data, error } = await supabase
+    .from('site_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error) {
+    setMessage('Settings loading failed: ' + error.message);
+  } else if (data) {
+    setSettings({ ...defaultSettings, ...data });
+  }
+
+  setSettingsLoading(false);
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+
+  if (!isAdmin) {
+    setMessage('Admin access required.');
+    return;
+  }
+
+  setSettingsSaving(true);
+  setMessage('');
+
+  let logoUrl = settings.logo_url;
+
+  if (logoFile) {
+    const safeName = logoFile.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+    const filePath = `${session.user.id}/logo-${Date.now()}-${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('portfolio')
+      .upload(filePath, logoFile);
+
+    if (uploadError) {
+      setMessage('Logo upload failed: ' + uploadError.message);
+      setSettingsSaving(false);
+      return;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('portfolio')
+      .getPublicUrl(filePath);
+
+    logoUrl = publicData.publicUrl;
+  }
+
+  const payload = {
+    ...settings,
+    id: 1,
+    logo_url: logoUrl,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('site_settings')
+    .upsert(payload, { onConflict: 'id' })
+    .select()
+    .single();
+
+  if (error) {
+    setMessage('Settings save failed: ' + error.message);
+  } else {
+    setSettings({ ...defaultSettings, ...data });
+    setLogoFile(null);
+    setMessage('Website settings saved successfully!');
+  }
+
+  setSettingsSaving(false);
+}
+  useEffect(() => {
+    loadProjects();
+loadSettings();
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => setSession(newSession)
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function login(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      setMessage('Login failed: ' + error.message);
+    } else if (data.user?.id !== ADMIN_ID) {
+      await supabase.auth.signOut();
+      setMessage('This account is not authorized as the site administrator.');
+    } else {
+      setSession(data.session);
+      setMessage('Welcome to SASA ADMIN!');
+    }
+
+    setBusy(false);
+  }
+
+  async function addProject(event) {
+    event.preventDefault();
+
+    if (!isAdmin) {
+      setMessage('Admin access required.');
+      return;
+    }
+
+    if (!imageFile) {
+      setMessage('Please choose a project image.');
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    const safeName = imageFile.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+    const filePath = `${session.user.id}/${Date.now()}-${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('portfolio')
+      .upload(filePath, imageFile);
+
+    if (uploadError) {
+      setMessage('Image upload failed: ' + uploadError.message);
+      setBusy(false);
+      return;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('portfolio')
+      .getPublicUrl(filePath);
+
+    const { error: insertError } = await supabase
+      .from('projects')
+      .insert({
+        title,
+        category,
+        image_url: publicData.publicUrl,
+        video_url: videoUrl || null,
+      });
+
+    if (insertError) {
+      setMessage('Could not save project: ' + insertError.message);
+    } else {
+      setTitle('');
+      setCategory('Graphic Design');
+      setVideoUrl('');
+      setImageFile(null);
+      event.target.reset();
+      setMessage('Project added successfully!');
+      await loadProjects();
+    }
+
+    setBusy(false);
+  }
+
+  async function saveEdit(event) {
+    event.preventDefault();
+    if (!isAdmin || !editing) return;
+
+    setBusy(true);
+
+    const { error } = await supabase
+      .from('projects')
+      .update({
+        title: editing.title,
+        category: editing.category,
+        video_url: editing.video_url || null,
+      })
+      .eq('id', editing.id);
+
+    if (error) {
+      setMessage('Update failed: ' + error.message);
+    } else {
+      setMessage('Project updated successfully!');
+      setEditing(null);
+      await loadProjects();
+    }
+
+    setBusy(false);
+  }
+
+  async function deleteProject(project) {
+    if (!isAdmin) return;
+
+    const confirmed = window.confirm(
+      `Delete "${project.title}" permanently?`
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+
+    const { error } = await supabase
+      .from('projects')
+      .delete()
+      .eq('id', project.id);
+
+    if (error) {
+      setMessage('Delete failed: ' + error.message);
+    } else {
+      if (project.image_url) {
+        const marker = '/storage/v1/object/public/portfolio/';
+        const path = project.image_url.split(marker)[1];
+
+        if (path) {
+          await supabase.storage.from('portfolio').remove([
+            decodeURIComponent(path),
+          ]);
+        }
+      }
+
+      setMessage('Project deleted.');
+      await loadProjects();
+    }
+
+    setBusy(false);
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+    setSession(null);
+    setAdminOpen(false);
+    setMessage('Logged out.');
+  }
+
+  function getVideoEmbed(url) {
+    if (!url) return null;
+
+    try {
+      const parsed = new URL(url);
+
+      if (parsed.hostname.includes('youtu.be')) {
+        return `https://www.youtube.com/embed/${parsed.pathname.slice(1)}`;
+      }
+
+      if (parsed.hostname.includes('youtube.com')) {
+        const id = parsed.searchParams.get('v');
+        if (id) return `https://www.youtube.com/embed/${id}`;
+
+        if (parsed.pathname.includes('/embed/')) return url;
+      }
+    } catch {
+      return null;
+    }
+
+    return null;
+  }
+
+  const arabic = language === 'ar';
+
+  return (
+    <div className="sasa-site" dir={arabic ? 'rtl' : 'ltr'}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Cairo:wght@400;500;600;700;800;900&display=swap');
+
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #080908; }
+        .sasa-site {
+          min-height: 100vh;
+          background: #080908;
+          color: #f5f5f0;
+          font-family: ${arabic ? "'Cairo'" : "'Inter'"}, sans-serif;
+        }
+        .sasa-wrap { width: min(1160px, 91%); margin: auto; }
+        .sasa-nav {
+          height: 82px; display: flex; align-items: center;
+          justify-content: space-between; border-bottom: 1px solid #242820;
+        }
+        .sasa-logo { font-size: 25px; font-weight: 900; letter-spacing: 1px; }
+      .sasa-logo span { color: var(--primary-color, #c6ff42); }
+        .sasa-actions { display: flex; gap: 10px; align-items: center; }
+        .sasa-btn {
+          border: 1px solid #41483a; background: transparent; color: white;
+          padding: 11px 17px; border-radius: 8px; cursor: pointer;
+          font-weight: 700; font-family: inherit;
+        }
+       .sasa-btn:hover { border-color: var(--primary-color, #c6ff42); color: var(--primary-color, #c6ff42); }
+        .sasa-primary { background: var(--primary-color, #c6ff42); color: #10120b; border-color: var(--primary-color, #c6ff42); }
+        .sasa-primary:hover { background: #d6ff78; color: #10120b; }
+        .sasa-hero { padding: 105px 0 90px; }
+        .sasa-tag {
+          display: inline-block; color: var(--primary-color, #c6ff42); border: 1px solid var(--primary-color, #c6ff42);
+          padding: 8px 13px; border-radius: 30px; font-size: 12px;
+          letter-spacing: 2px; font-weight: 800;
+        }
+        .sasa-hero h1 {
+          font-size: clamp(48px, 9vw, 105px); line-height: 1.02;
+          margin: 25px 0; font-weight: 900; letter-spacing: -5px;
+        }
+        .sasa-hero h1 span { color: var(--primary-color, #c6ff42); }
+        .sasa-hero p { color: #a6a99e; font-size: 17px; line-height: 1.9; max-width: 600px; }
+        .sasa-section { padding: 55px 0 85px; }
+        .sasa-section-head {
+          display: flex; align-items: end; justify-content: space-between;
+          gap: 20px; margin-bottom: 30px;
+        }
+        .sasa-section h2 { font-size: clamp(30px, 5vw, 48px); margin: 0; font-weight: 900; }
+        .sasa-section h2 span { color: #c6ff42; }
+        .sasa-muted { color: #9a9e92; }
+        .sasa-grid {
+          display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 22px;
+        }
+        .sasa-card {
+          background: #11130f; border: 1px solid #282d23;
+          border-radius: 13px; overflow: hidden;
+        }
+        .sasa-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+        .sasa-card-content { padding: 17px; }
+        .sasa-card h3 { margin: 0 0 7px; font-size: 19px; }
+        .sasa-category { color: #c6ff42; font-size: 12px; font-weight: 800; }
+        .sasa-card-actions { display: flex; gap: 8px; margin-top: 13px; }
+        .sasa-about {
+          background: #11130f; border: 1px solid #282d23;
+          border-radius: 16px; padding: 35px; margin-bottom: 75px;
+        }
+        .sasa-about p { color: #a6a99e; line-height: 2; max-width: 760px; }
+        .sasa-footer {
+          border-top: 1px solid #282d23; padding: 30px 0;
+          color: #8e9386; font-size: 13px;
+        }
+        .sasa-modal-bg {
+          position: fixed; inset: 0; background: #000c; z-index: 20;
+          display: grid; place-items: center; padding: 18px; overflow-y: auto;
+        }
+        .sasa-modal {
+          background: #12150f; border: 1px solid #424b32; border-radius: 15px;
+          padding: 27px; width: min(520px, 100%); max-height: 90vh; overflow-y: auto;
+        }
+        .sasa-modal h2 { margin-top: 0; }
+        .sasa-field { display: grid; gap: 7px; margin: 15px 0; }
+        .sasa-field label { color: #c5c9bb; font-size: 13px; font-weight: 700; }
+        .sasa-field input, .sasa-field select {
+          width: 100%; padding: 13px; border-radius: 8px;
+          border: 1px solid #41483a; background: #090b08; color: white;
+          font: inherit; outline: none;
+        }
+        .sasa-field input:focus, .sasa-field select:focus { border-color: #c6ff42; }
+        .sasa-message { color: #c6ff42; margin: 12px 0; font-size: 14px; }
+        .sasa-video { width: 100%; aspect-ratio: 16/9; border: 0; margin-top: 12px; }
+        .sasa-empty {
+          border: 1px dashed #41483a; border-radius: 12px;
+          padding: 45px 20px; text-align: center; color: #999f8d;
+        }
+        @media (max-width: 750px) {
+          .sasa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+          .sasa-hero { padding: 75px 0 60px; }
+          .sasa-hero h1 { letter-spacing: -2px; }
+          .sasa-section-head { align-items: start; flex-direction: column; }
+        }
+        @media (max-width: 480px) {
+          .sasa-grid { grid-template-columns: 1fr; }
+          .sasa-nav { height: 70px; }
+          .sasa-logo { font-size: 20px; }
+          .sasa-btn { padding: 9px 11px; font-size: 12px; }
+          .sasa-about { padding: 23px; }
+        }
+
+/* DYNAMIC WEBSITE THEME */
+body {
+  background: var(--background-color, #090b09) !important;
+}
+
+.sasa-site {
+  background: var(--background-color, #090b09) !important;
+  color: var(--text-color, #f1f2ec) !important;
+}
+
+.sasa-logo span,
+.sasa-btn:hover,
+.sasa-tag,
+.sasa-hero h1 span,
+.sasa-section h2 span,
+.sasa-category,
+.sasa-message,
+.sasa-field input:focus,
+.sasa-field select:focus {
+  color: var(--primary-color, #c6ff42) !important;
+}
+
+.sasa-tag,
+.sasa-btn:hover,
+.sasa-field input:focus,
+.sasa-field select:focus {
+  border-color: var(--primary-color, #c6ff42) !important;
+}
+
+.sasa-primary {
+  background: var(--primary-color, #c6ff42) !important;
+  border-color: var(--primary-color, #c6ff42) !important;
+  color: #10120b !important;
+}
+
+.sasa-section h2 span {
+  color: var(--primary-color, #c6ff42) !important;
+}
+
+      `}</style>
+
+      <div className="sasa-wrap">
+        <nav className="sasa-nav">
+          <div className="sasa-logo">
+  {settings.logo_url ? (
+    <img
+      src={settings.logo_url}
+      alt={settings.site_name}
+      style={{ maxWidth: 150, maxHeight: 55, objectFit: 'contain' }}
+    />
+  ) : (
+    settings.site_name
+  )}
+</div>
+
+          <div className="sasa-actions">
+            <button className="sasa-btn" onClick={() => setLanguage(arabic ? 'en' : 'ar')}>
+              {arabic ? 'English' : 'عربي'}
+            </button>
+            <button className="sasa-btn sasa-primary" onClick={() => setAdminOpen(true)}>
+              {arabic ? 'لوحة التحكم' : 'ADMIN'}
+            </button>
+          </div>
+        </nav>
+
+        <header className="sasa-hero">
+          <span className="sasa-tag">CREATIVE DESIGNER & VIDEO EDITOR</span>
+          <h1>
+            {settings.hero_title}
+          </h1>
+          <p>
+  {arabic
+    ? 'أهلاً بك في معرض أعمال SASA DESIGN. تصميمات إبداعية ومونتاج فيديو بهوية بصرية مميزة.'
+    : settings.hero_description}
+</p>
+          <a href="#projects">
+            <button className="sasa-btn sasa-primary">
+              {arabic ? 'شاهد أعمالي' : 'EXPLORE MY WORK'} ↗
+            </button>
+          </a>
+        </header>
+
+        <section className="sasa-section" id="projects">
+          <div className="sasa-section-head">
+            <div>
+              <span className="sasa-tag">PORTFOLIO</span>
+              <h2>{arabic ? <>أحدث <span>أعمالي</span></> : <>SELECTED <span>WORKS.</span></>}</h2>
+            </div>
+            <p className="sasa-muted">{projects.length} PROJECTS</p>
+          </div>
+
+          {loading ? (
+            <div className="sasa-empty">Loading projects...</div>
+          ) : projects.length === 0 ? (
+            <div className="sasa-empty">
+              {arabic ? 'لسه مفيش مشاريع مضافة. أضف أول مشروع من لوحة التحكم.' : 'No projects yet. Add your first project from the admin panel.'}
+            </div>
+          ) : (
+            <div className="sasa-grid">
+              {projects.map((project) => (
+                <article className="sasa-card" key={project.id}>
+                  {project.image_url && (
+                    <img src={project.image_url} alt={project.title} loading="lazy" />
+                  )}
+                  <div className="sasa-card-content">
+                    <div className="sasa-category">{project.category}</div>
+                    <h3>{project.title}</h3>
+
+                    {getVideoEmbed(project.video_url) && (
+                      <iframe
+                        className="sasa-video"
+                        src={getVideoEmbed(project.video_url)}
+                        title={project.title}
+                        allowFullScreen
+                      />
+                    )}
+
+                    {isAdmin && (
+                      <div className="sasa-card-actions">
+                        <button className="sasa-btn" onClick={() => setEditing({ ...project })}>
+                          Edit
+                        </button>
+                        <button className="sasa-btn" onClick={() => deleteProject(project)} disabled={busy}>
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="sasa-about">
+          <span className="sasa-tag">ABOUT SASA</span>
+          <h2>{arabic ? 'أنا صانع أفكار بصرية.' : 'I CREATE VISUAL IMPACT.'}</h2>
+          <p>
+            {settings.about_text}
+          </p>
+        </section>
+
+       
+<footer className="sasa-footer">
+  <div className="sasa-logo">
+    {settings.logo_url ? (
+      <img
+        src={settings.logo_url}
+        alt={settings.site_name}
+        style={{ maxWidth: 150, maxHeight: 55, objectFit: 'contain' }}
+      />
+    ) : (
+      settings.site_name
+    )}
+  </div>
+
+  <p>© {new Date().getFullYear()} {settings.site_name}. All rights reserved.</p>
+  <p>LET'S CREATE SOMETHING AMAZING.</p>
+
+  {settings.phone && (
+    <p>Phone: <a href={`tel:${settings.phone}`}>{settings.phone}</a></p>
+  )}
+
+  {settings.whatsapp && (
+    <p>
+      WhatsApp: <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer">
+        Contact me
+      </a>
+    </p>
+  )}
+
+  <div className="sasa-social-links">
+    {settings.instagram_url && <a href={settings.instagram_url} target="_blank" rel="noreferrer">Instagram</a>}
+    {settings.facebook_url && <a href={settings.facebook_url} target="_blank" rel="noreferrer">Facebook</a>}
+    {settings.youtube_url && <a href={settings.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}
+  </div>
+</footer>
+
+      </div> 
+
+      {adminOpen && (
+        <div className="sasa-modal-bg" onClick={() => setAdminOpen(false)}>
+          <div className="sasa-modal" onClick={(event) => event.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <h2>SASA ADMIN</h2>
+              <button className="sasa-btn" onClick={() => setAdminOpen(false)}>✕</button>
+            </div>
+
+            {isAdmin ? (
+              <>
+                <p className="sasa-message">Administrator access confirmed.</p>
+                <hr style={{ borderColor: '#41483a', margin: '25px 0' }} />
+
+<h2>WEBSITE SETTINGS</h2>
+
+<form onSubmit={saveSettings}>
+  <div className="sasa-field">
+    <label>Website Name</label>
+    <input
+      value={settings.site_name}
+      onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
+      required
+    />
+  </div>
+
+<div className="sasa-field">
+  <label>Primary Color</label>
+  <input
+    type="color"
+    value={settings.primary_color}
+    onChange={(e) => setSettings({ ...settings, primary_color: e.target.value })}
+  />
+</div>
+
+<div className="sasa-field">
+  <label>Background Color</label>
+  <input
+    type="color"
+    value={settings.background_color}
+    onChange={(e) => setSettings({ ...settings, background_color: e.target.value })}
+  />
+</div>
+
+<div className="sasa-field">
+  <label>Text Color</label>
+  <input
+    type="color"
+    value={settings.text_color}
+    onChange={(e) => setSettings({ ...settings, text_color: e.target.value })}
+  />
+</div>
+
+  <div className="sasa-field">
+    <label>Upload Logo</label>
+    <input
+      type="file"
+      accept="image/*"
+      onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>Main Heading</label>
+    <input
+      value={settings.hero_title}
+      onChange={(e) => setSettings({ ...settings, hero_title: e.target.value })}
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>Website Description</label>
+    <input
+      value={settings.hero_description}
+      onChange={(e) => setSettings({ ...settings, hero_description: e.target.value })}
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>About Description</label>
+    <input
+      value={settings.about_text}
+      onChange={(e) => setSettings({ ...settings, about_text: e.target.value })}
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>Phone Number</label>
+    <input
+      value={settings.phone}
+      onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+      placeholder="01xxxxxxxxx"
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>WhatsApp Number</label>
+    <input
+      value={settings.whatsapp}
+      onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })}
+      placeholder="201xxxxxxxxx"
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>Instagram Link</label>
+    <input
+      value={settings.instagram_url}
+      onChange={(e) => setSettings({ ...settings, instagram_url: e.target.value })}
+      placeholder="https://instagram.com/..."
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>Facebook Link</label>
+    <input
+      value={settings.facebook_url}
+      onChange={(e) => setSettings({ ...settings, facebook_url: e.target.value })}
+      placeholder="https://facebook.com/..."
+    />
+  </div>
+
+  <div className="sasa-field">
+    <label>YouTube Link</label>
+    <input
+      value={settings.youtube_url}
+      onChange={(e) => setSettings({ ...settings, youtube_url: e.target.value })}
+      placeholder="https://youtube.com/..."
+    />
+  </div>
+
+  <button
+    className="sasa-btn sasa-primary"
+    type="submit"
+    disabled={settingsSaving || settingsLoading}
+  >
+    {settingsSaving ? 'SAVING...' : 'SAVE WEBSITE SETTINGS'}
+  </button>
+</form>
+
+<hr style={{ borderColor: '#41483a', margin: '25px 0' }} />
+                <form onSubmit={addProject}>
+                  <div className="sasa-field">
+                    <label>Project title</label>
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+                  </div>
+
+                  <div className="sasa-field">
+                    <label>Category</label>
+                    <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                      <option>Graphic Design</option>
+                      <option>Video Editing</option>
+                      <option>Logo Design</option>
+                      <option>Social Media</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+
+                  <div className="sasa-field">
+                    <label>Project image</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                      required
+                    />
+                  </div>
+
+                  <div className="sasa-field">
+                    <label>YouTube video URL (optional)</label>
+                    <input
+                      type="url"
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                    />
+                  </div>
+
+                  <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
+                    {busy ? 'Please wait...' : 'ADD PROJECT'}
+                  </button>
+                </form>
+                <button className="sasa-btn" style={{ marginTop: 15 }} onClick={logout}>
+                  LOG OUT
+                </button>
+              </>
+            ) : (
+              <form onSubmit={login}>
+                <p className="sasa-muted">Sign in with your administrator account.</p>
+                <div className="sasa-field">
+                  <label>Email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+                <div className="sasa-field">
+                  <label>Password</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+                <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
+                  {busy ? 'Signing in...' : 'LOGIN'}
+                </button>
+              </form>
+            )}
+
+            {message && <p className="sasa-message">{message}</p>}
+          </div>
+        </div>
+      )}
+
+      {editing && (
+        <div className="sasa-modal-bg" onClick={() => setEditing(null)}>
+          <form className="sasa-modal" onSubmit={saveEdit} onClick={(e) => e.stopPropagation()}>
+            <h2>EDIT PROJECT</h2>
+            <div className="sasa-field">
+              <label>Project title</label>
+              <input
+                value={editing.title || ''}
+                onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                required
+              />
+            </div>
+            <div className="sasa-field">
+              <label>Category</label>
+              <select
+                value={editing.category || 'Graphic Design'}
+                onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+              >
+                <option>Graphic Design</option>
+                <option>Video Editing</option>
+                <option>Logo Design</option>
+                <option>Social Media</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div className="sasa-field">
+              <label>YouTube video URL</label>
+              <input
+                value={editing.video_url || ''}
+                onChange={(e) => setEditing({ ...editing, video_url: e.target.value })}
+                placeholder="https://www.youtube.com/watch?v=..."
+              />
+            </div>
+            <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
+              {busy ? 'Saving...' : 'SAVE CHANGES'}
+            </button>
+            <button className="sasa-btn" type="button" onClick={() => setEditing(null)} style={{ marginInlineStart: 8 }}>
+              CANCEL
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
