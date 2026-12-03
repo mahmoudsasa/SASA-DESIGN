@@ -40,6 +40,11 @@ const defaultSettings = {
   hero_title: 'DESIGN YOUR VISION.',
   hero_description: 'Welcome to SASA DESIGN. Creative graphic design and video editing crafted to make your vision stand out.',
   about_text: 'SASA DESIGN focuses on graphic design, video editing and visual storytelling.',
+  about_name: '',
+about_role: '',
+about_bio: '',
+about_image_url: '',
+about_gallery: [],
   phone: '',
   whatsapp: '',
   instagram_url: '',
@@ -60,6 +65,8 @@ useEffect(() => {
 const [settingsLoading, setSettingsLoading] = useState(false);
 const [settingsSaving, setSettingsSaving] = useState(false);
 const [logoFile, setLogoFile] = useState(null);
+const [aboutImageFile, setAboutImageFile] = useState(null);
+const [aboutGalleryFiles, setAboutGalleryFiles] = useState([]);
   const isAdmin = session?.user?.id === ADMIN_ID;
   useEffect(() => {
   let id = localStorage.getItem('sasa_visitor_id');
@@ -189,12 +196,63 @@ async function saveSettings(event) {
     logoUrl = publicData.publicUrl;
   }
 
-  const payload = {
-    ...settings,
-    id: 1,
-    logo_url: logoUrl,
-    updated_at: new Date().toISOString(),
-  };
+  let aboutImageUrl = settings.about_image_url;
+  let aboutGalleryUrls = Array.isArray(settings.about_gallery)
+    ? [...settings.about_gallery]
+    : [];
+
+  if (aboutImageFile) {
+    const safeName = aboutImageFile.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+    const filePath = `${session.user.id}/about-${Date.now()}-${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('portfolio')
+      .upload(filePath, aboutImageFile);
+
+    if (uploadError) {
+      setMessage('About image upload failed: ' + uploadError.message);
+      setSettingsSaving(false);
+      return;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('portfolio')
+      .getPublicUrl(filePath);
+
+    aboutImageUrl = publicData.publicUrl;
+  }
+
+  for (const file of aboutGalleryFiles) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+    const filePath = `${session.user.id}/gallery-${Date.now()}-${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('portfolio')
+      .upload(filePath, file);
+
+    if (uploadError) {
+      setMessage('Gallery image upload failed: ' + uploadError.message);
+      setSettingsSaving(false);
+      return;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('portfolio')
+      .getPublicUrl(filePath);
+
+    aboutGalleryUrls.push(publicData.publicUrl);
+  }
+
+  
+const payload = {
+  ...settings,
+  id: 1,
+  logo_url: logoUrl,
+  about_image_url: aboutImageUrl,
+  about_gallery: aboutGalleryUrls,
+  updated_at: new Date().toISOString(),
+};
+
 
   const { data, error } = await supabase
     .from('site_settings')
@@ -207,6 +265,8 @@ async function saveSettings(event) {
   } else {
     setSettings({ ...defaultSettings, ...data });
     setLogoFile(null);
+    setAboutImageFile(null);
+setAboutGalleryFiles([]);
     setMessage('Website settings saved successfully!');
   }
 
@@ -677,13 +737,42 @@ body {
           )}
         </section>
 
-        <section className="sasa-about">
-          <span className="sasa-tag">ABOUT SASA</span>
-          <h2>{arabic ? 'أنا صانع أفكار بصرية.' : 'I CREATE VISUAL IMPACT.'}</h2>
-          <p>
-            {settings.about_text}
-          </p>
-        </section>
+        <
+<section className="sasa-about">
+  <span className="sasa-tag">ABOUT SASA</span>
+
+  <h2>
+    {settings.about_name || (arabic ? 'أنا صانع أفكار بصرية.' : 'I CREATE VISUAL IMPACT.')}
+  </h2>
+
+  {settings.about_role && <h3>{settings.about_role}</h3>}
+
+  <p>{settings.about_bio || settings.about_text}</p>
+
+  {settings.about_image_url && (
+    <div className="sasa-about-profile">
+      <img
+        src={settings.about_image_url}
+        alt={settings.about_name || 'SASA'}
+        style={{ width: '100%', maxWidth: 350, borderRadius: 16, objectFit: 'cover' }}
+      />
+    </div>
+  )}
+
+  {Array.isArray(settings.about_gallery) && settings.about_gallery.length > 0 && (
+    <div className="sasa-about-gallery">
+      {settings.about_gallery.map((image, index) => (
+        <img
+          key={index}
+          src={image}
+          alt={`SASA Gallery ${index + 1}`}
+          style={{ width: '100%', maxWidth: 250, borderRadius: 12, objectFit: 'cover' }}
+        />
+      ))}
+    </div>
+  )}
+</section>
+
 
        
 <footer className="sasa-footer">
@@ -800,13 +889,68 @@ body {
     />
   </div>
 
-  <div className="sasa-field">
-    <label>About Description</label>
-    <input
-      value={settings.about_text}
-      onChange={(e) => setSettings({ ...settings, about_text: e.target.value })}
-    />
-  </div>
+  
+<div className="sasa-field">
+  <label>About Description</label>
+  <input
+    value={settings.about_text}
+    onChange={(e) => setSettings({ ...settings, about_text: e.target.value })}
+  />
+</div>
+
+<div className="sasa-field">
+  <label>About Name</label>
+  <input
+    value={settings.about_name}
+    onChange={(e) => setSettings({ ...settings, about_name: e.target.value })}
+    placeholder="Your Name"
+  />
+</div>
+
+<div className="sasa-field">
+  <label>About Role</label>
+  <input
+    value={settings.about_role}
+    onChange={(e) => setSettings({ ...settings, about_role: e.target.value })}
+    placeholder="Graphic Designer & Video Editor"
+  />
+</div>
+
+<div className="sasa-field">
+  <label>About Bio</label>
+  <textarea
+    value={settings.about_bio}
+    onChange={(e) => setSettings({ ...settings, about_bio: e.target.value })}
+    placeholder="Write about yourself..."
+  />
+</div>
+
+<div className="sasa-field">
+  <label>About Profile Image</label>
+  <input
+    type="file"
+    accept="image/*"
+    onChange={(e) => setAboutImageFile(e.target.files[0])}
+  />
+</div>
+
+<div className="sasa-field">
+  <label>About Gallery Images</label>
+  <input
+    type="file"
+    accept="image/*"
+    multiple
+    onChange={(e) => setAboutGalleryFiles(Array.from(e.target.files))}
+  />
+</div>
+
+
+  <textarea
+    value={settings.about_bio}
+    onChange={(e) => setSettings({ ...settings, about_bio: e.target.value })}
+    placeholder="Write about yourself..."
+  />
+</div>
 
   <div className="sasa-field">
     <label>Phone Number</label>
