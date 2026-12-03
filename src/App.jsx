@@ -23,6 +23,14 @@ const [achievementImage, setAchievementImage] = useState(null);
   const [editing, setEditing] = useState(null);
   const [language, setLanguage] = useState('en');
   const [message, setMessage] = useState('');
+  const [visitorId, setVisitorId] = useState('');
+const [isFollowing, setIsFollowing] = useState(false);
+const [siteStats, setSiteStats] = useState({
+  followers: 0,
+  total_visits: 0,
+  today_visits: 0,
+});
+const [followLoading, setFollowLoading] = useState(false);
 // WEBSITE SETTINGS
 
 const defaultSettings = {
@@ -53,6 +61,68 @@ const [settingsLoading, setSettingsLoading] = useState(false);
 const [settingsSaving, setSettingsSaving] = useState(false);
 const [logoFile, setLogoFile] = useState(null);
   const isAdmin = session?.user?.id === ADMIN_ID;
+  useEffect(() => {
+  let id = localStorage.getItem('sasa_visitor_id');
+
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('sasa_visitor_id', id);
+  }
+
+  setVisitorId(id);
+}, []);
+
+useEffect(() => {
+  if (!visitorId) return;
+
+  async function loadVisitorData() {
+    const { error: visitError } = await supabase.rpc(
+      'track_site_visit',
+      { p_visitor_id: visitorId }
+    );
+
+    const { data: stats, error: statsError } = await supabase.rpc(
+      'get_site_stats'
+    );
+
+    if (!visitError && !statsError && stats) {
+      setSiteStats(stats);
+    }
+
+    const { data: followData, error: followError } = await supabase
+      .rpc('get_follow_status', { p_visitor_id: visitorId });
+
+    if (!followError) {
+      setIsFollowing(Boolean(followData));
+    }
+  }
+
+  loadVisitorData();
+}, [visitorId]);
+
+async function toggleFollow() {
+  if (!visitorId || followLoading) return;
+
+  setFollowLoading(true);
+
+  const functionName = isFollowing ? 'unfollow_site' : 'follow_site';
+
+  const { error } = await supabase.rpc(functionName, {
+    p_visitor_id: visitorId,
+  });
+
+  if (error) {
+    setMessage('Follow error: ' + error.message);
+  } else {
+    setIsFollowing(!isFollowing);
+
+    const { data } = await supabase.rpc('get_site_stats');
+
+    if (data) setSiteStats(data);
+  }
+
+  setFollowLoading(false);
+}
 
   async function loadProjects() {
     const { data, error } = await supabase
@@ -519,7 +589,42 @@ body {
             </button>
           </a>
         </header>
+<section className="sasa-section" id="sasa-community">
+  <div className="sasa-section-head">
+    <div>
+      <span className="sasa-tag">SASA COMMUNITY</span>
+      <h2>
+        {arabic ? <>كن <span>من المتابعين</span></> : <>JOIN THE <span>COMMUNITY.</span></>}
+      </h2>
+    </div>
+    <button
+      className="sasa-btn sasa-primary"
+      onClick={toggleFollow}
+      disabled={!visitorId || followLoading}
+    >
+      {followLoading
+        ? (arabic ? 'انتظر...' : 'PLEASE WAIT...')
+        : isFollowing
+          ? (arabic ? '✓ تتابعني' : '✓ FOLLOWING')
+          : (arabic ? '+ متابعة' : '+ FOLLOW')}
+    </button>
+  </div>
 
+  <div className="sasa-section-head">
+    <div>
+      <span className="sasa-tag">{arabic ? 'المتابعون' : 'FOLLOWERS'}</span>
+      <h2>{siteStats.followers.toLocaleString()}</h2>
+    </div>
+    <div>
+      <span className="sasa-tag">{arabic ? 'إجمالي الزيارات' : 'TOTAL VISITS'}</span>
+      <h2>{siteStats.total_visits.toLocaleString()}</h2>
+    </div>
+    <div>
+      <span className="sasa-tag">{arabic ? 'زيارات اليوم' : "TODAY'S VISITS"}</span>
+      <h2>{siteStats.today_visits.toLocaleString()}</h2>
+    </div>
+  </div>
+</section>
         <section className="sasa-section" id="projects">
           <div className="sasa-section-head">
             <div>
