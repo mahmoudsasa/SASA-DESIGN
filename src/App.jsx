@@ -50,7 +50,8 @@ about_gallery: [],
   instagram_url: '',
   facebook_url: '',
   youtube_url: '',
-  primary_color: '#C6FF42',
+community_stats_public: true,
+primary_color: '#C6FF42',
   background_color: '#090B09',
   text_color: '#F1F2EC',
 };
@@ -670,20 +671,22 @@ body {
     </button>
   </div>
 
-  <div className="sasa-section-head">
-    <div>
-      <span className="sasa-tag">{arabic ? 'المتابعون' : 'FOLLOWERS'}</span>
-      <h2>{siteStats.followers.toLocaleString()}</h2>
+   {(settings.community_stats_public || isAdmin) && (
+    <div className="sasa-section-head">
+      <div>
+        <span className="sasa-tag">{arabic ? 'المتابعون' : 'FOLLOWERS'}</span>
+        <h2>{siteStats.followers.toLocaleString()}</h2>
+      </div>
+      <div>
+        <span className="sasa-tag">{arabic ? 'إجمالي الزيارات' : 'TOTAL VISITS'}</span>
+        <h2>{siteStats.total_visits.toLocaleString()}</h2>
+      </div>
+      <div>
+        <span className="sasa-tag">{arabic ? 'زيارات اليوم' : "TODAY'S VISITS"}</span>
+        <h2>{siteStats.today_visits.toLocaleString()}</h2>
+      </div>
     </div>
-    <div>
-      <span className="sasa-tag">{arabic ? 'إجمالي الزيارات' : 'TOTAL VISITS'}</span>
-      <h2>{siteStats.total_visits.toLocaleString()}</h2>
-    </div>
-    <div>
-      <span className="sasa-tag">{arabic ? 'زيارات اليوم' : "TODAY'S VISITS"}</span>
-      <h2>{siteStats.today_visits.toLocaleString()}</h2>
-    </div>
-  </div>
+  )}
 </section>
         <section className="sasa-section" id="projects">
           <div className="sasa-section-head">
@@ -737,7 +740,7 @@ body {
           )}
         </section>
 
-        <
+        
 <section className="sasa-about">
   <span className="sasa-tag">ABOUT SASA</span>
 
@@ -825,7 +828,7 @@ body {
                 <p className="sasa-message">Administrator access confirmed.</p>
                 <hr style={{ borderColor: '#41483a', margin: '25px 0' }} />
 
-<h2>WEBSITE SETTINGS</h2>
+
 
 <form onSubmit={saveSettings}>
   <div className="sasa-field">
@@ -843,7 +846,7 @@ body {
     type="color"
     value={settings.primary_color}
     onChange={(e) => setSettings({ ...settings, primary_color: e.target.value })}
-  />
+  /><h2>WEBSITE SETTINGS</h2>
 </div>
 
 <div className="sasa-field">
@@ -918,12 +921,7 @@ body {
 
 <div className="sasa-field">
   <label>About Bio</label>
-  <textarea
-    value={settings.about_bio}
-    onChange={(e) => setSettings({ ...settings, about_bio: e.target.value })}
-    placeholder="Write about yourself..."
-  />
-</div>
+
 
 <div className="sasa-field">
   <label>About Profile Image</label>
@@ -1001,7 +999,21 @@ body {
     className="sasa-btn sasa-primary"
     type="submit"
     disabled={settingsSaving || settingsLoading}
-  >
+  >  <div className="sasa-field">
+    <label>Community Statistics Visibility</label>
+    <select
+      value={settings.community_stats_public ? 'public' : 'admin'}
+      onChange={(e) =>
+        setSettings({
+          ...settings,
+          community_stats_public: e.target.value === 'public',
+        })
+      }
+    >
+      <option value="public">Show to Everyone</option>
+      <option value="admin">Admin Only</option>
+    </select>
+  </div>
     {settingsSaving ? 'SAVING...' : 'SAVE WEBSITE SETTINGS'}
   </button>
 </form>
