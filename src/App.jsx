@@ -20,6 +20,8 @@ const [achievementImage, setAchievementImage] = useState(null);
   const [category, setCategory] = useState('Graphic Design');
   const [videoUrl, setVideoUrl] = useState('');
   const [imageFile, setImageFile] = useState(null);
+  const [galleryFiles, setGalleryFiles] = useState([]);
+  const [editGalleryFiles, setEditGalleryFiles] = useState([]);
   const [editing, setEditing] = useState(null);
   const [language, setLanguage] = useState('en');
   const [message, setMessage] = useState('');
@@ -58,6 +60,8 @@ primary_color: '#C6FF42',
 
 
 const [settings, setSettings] = useState(defaultSettings);
+const [aboutModalOpen, setAboutModalOpen] = useState(false);
+const [selectedProject, setSelectedProject] = useState(null);
 useEffect(() => {
   document.documentElement.style.setProperty('--primary-color', settings.primary_color);
   document.documentElement.style.setProperty('--background-color', settings.background_color);
@@ -310,6 +314,7 @@ loadSettings();
     setBusy(false);
   }
 
+
   async function addProject(event) {
     event.preventDefault();
 
@@ -343,6 +348,30 @@ loadSettings();
       .from('portfolio')
       .getPublicUrl(filePath);
 
+    const galleryUrls = [];
+
+    for (let i = 0; i < galleryFiles.length; i++) {
+      const file = galleryFiles[i];
+      const safeGalleryName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+      const galleryPath = `${session.user.id}/project-gallery-${Date.now()}-${i}-${safeGalleryName}`;
+
+      const { error: galleryUploadError } = await supabase.storage
+        .from('portfolio')
+        .upload(galleryPath, file);
+
+      if (galleryUploadError) {
+        setMessage('Gallery upload failed: ' + galleryUploadError.message);
+        setBusy(false);
+        return;
+      }
+
+      const { data: galleryPublicData } = supabase.storage
+        .from('portfolio')
+        .getPublicUrl(galleryPath);
+
+      galleryUrls.push(galleryPublicData.publicUrl);
+    }
+
     const { error: insertError } = await supabase
       .from('projects')
       .insert({
@@ -350,6 +379,7 @@ loadSettings();
         category,
         image_url: publicData.publicUrl,
         video_url: videoUrl || null,
+        gallery_urls: galleryUrls,
       });
 
     if (insertError) {
@@ -359,6 +389,7 @@ loadSettings();
       setCategory('Graphic Design');
       setVideoUrl('');
       setImageFile(null);
+      setGalleryFiles([]);
       event.target.reset();
       setMessage('Project added successfully!');
       await loadProjects();
@@ -366,32 +397,68 @@ loadSettings();
 
     setBusy(false);
   }
+ 
+async function saveEdit(event) {
+  event.preventDefault();
+  if (!isAdmin || !editing) return;
 
-  async function saveEdit(event) {
-    event.preventDefault();
-    if (!isAdmin || !editing) return;
+  setBusy(true);
+  setMessage('');
 
-    setBusy(true);
+  const existingGalleryUrls = Array.isArray(editing.gallery_urls)
+    ? editing.gallery_urls
+    : [];
 
-    const { error } = await supabase
-      .from('projects')
-      .update({
-        title: editing.title,
-        category: editing.category,
-        video_url: editing.video_url || null,
-      })
-      .eq('id', editing.id);
+  const newGalleryUrls = [];
 
-    if (error) {
-      setMessage('Update failed: ' + error.message);
-    } else {
-      setMessage('Project updated successfully!');
-      setEditing(null);
-      await loadProjects();
+  for (let i = 0; i < editGalleryFiles.length; i++) {
+    const file = editGalleryFiles[i];
+    const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+    const filePath = `${session.user.id}/project-gallery-${Date.now()}-${i}-${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('portfolio')
+      .upload(filePath, file);
+
+    if (uploadError) {
+      setMessage('Gallery upload failed: ' + uploadError.message);
+      setBusy(false);
+      return;
     }
 
-    setBusy(false);
+    const { data: publicData } = supabase.storage
+      .from('portfolio')
+      .getPublicUrl(filePath);
+
+    newGalleryUrls.push(publicData.publicUrl);
   }
+
+  const updatedGalleryUrls = [
+    ...existingGalleryUrls,
+    ...newGalleryUrls,
+  ];
+
+  const { error } = await supabase
+    .from('projects')
+    .update({
+      title: editing.title,
+      category: editing.category,
+      video_url: editing.video_url || null,
+      gallery_urls: updatedGalleryUrls,
+    })
+    .eq('id', editing.id);
+
+  if (error) {
+    setMessage('Update failed: ' + error.message);
+  } else {
+    setMessage('Project updated successfully!');
+    setEditing(null);
+    setEditGalleryFiles([]);
+    await loadProjects();
+  }
+
+  setBusy(false);
+}
 
   async function deleteProject(project) {
     if (!isAdmin) return;
@@ -490,23 +557,106 @@ loadSettings();
        .sasa-btn:hover { border-color: var(--primary-color, #c6ff42); color: var(--primary-color, #c6ff42); }
         .sasa-primary { background: var(--primary-color, #c6ff42); color: #10120b; border-color: var(--primary-color, #c6ff42); }
         .sasa-primary:hover { background: #d6ff78; color: #10120b; }
-        .sasa-hero { padding: 105px 0 90px; }
-        .sasa-tag {
-          display: inline-block; color: var(--primary-color, #c6ff42); border: 1px solid var(--primary-color, #c6ff42);
-          padding: 8px 13px; border-radius: 30px; font-size: 12px;
-          letter-spacing: 2px; font-weight: 800;
-        }
-        .sasa-hero h1 {
-          font-size: clamp(48px, 9vw, 105px); line-height: 1.02;
-          margin: 25px 0; font-weight: 900; letter-spacing: -5px;
-        }
-        .sasa-hero h1 span { color: var(--primary-color, #c6ff42); }
-        .sasa-hero p { color: #a6a99e; font-size: 17px; line-height: 1.9; max-width: 600px; }
-        .sasa-section { padding: 55px 0 85px; }
-        .sasa-section-head {
-          display: flex; align-items: end; justify-content: space-between;
-          gap: 20px; margin-bottom: 30px;
-        }
+       .sasa-hero { padding: 105px 0 90px; }
+
+.sasa-hero-composition {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  align-items: center;
+  gap: 25px;
+  text-align: left;
+}
+
+.sasa-hero-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.sasa-hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.sasa-hero-buttons a {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.sasa-hero-buttons .sasa-btn {
+  margin: 0;
+  min-height: 46px;
+}
+
+.sasa-hero {
+  padding-bottom: 110px;
+}
+.sasa-hero-buttons > .sasa-about-button {
+  margin-inline-start: 18px !important;
+}
+
+.sasa-hero-buttons {
+  column-gap: 18px !important;
+  row-gap: 18px !important;
+}
+.sasa-hero-portrait {
+  position: relative;
+  min-height: 450px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+}
+
+.sasa-hero-portrait::before {
+  content: "";
+  position: absolute;
+  width: 85%;
+  height: 85%;
+  border-radius: 50%;
+  background: var(--primary-color, #c6ff42);
+  filter: blur(100px);
+  opacity: 0.17;
+  z-index: -1;
+}
+
+.sasa-hero-portrait img {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 570px;
+  object-fit: contain;
+  filter: drop-shadow(0 25px 45px rgba(0,0,0,0.65));
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 17%, black 88%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, black 17%, black 88%, transparent 100%);
+}
+
+@media (max-width: 750px) {
+  .sasa-hero-composition {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .sasa-hero-copy {
+    order: 2;
+  }
+
+  .sasa-hero-portrait {
+    order: 1;
+    min-height: 300px;
+  }
+
+  .sasa-hero-portrait img {
+    max-height: 390px;
+  }
+
+  .sasa-hero-buttons {
+    justify-content: center;
+  }
+}
+
         .sasa-section h2 { font-size: clamp(30px, 5vw, 48px); margin: 0; font-weight: 900; }
         .sasa-section h2 span { color: #c6ff42; }
         .sasa-muted { color: #9a9e92; }
@@ -537,9 +687,20 @@ loadSettings();
           display: grid; place-items: center; padding: 18px; overflow-y: auto;
         }
         .sasa-modal {
-          background: #12150f; border: 1px solid #424b32; border-radius: 15px;
-          padding: 27px; width: min(520px, 100%); max-height: 90vh; overflow-y: auto;
-        }
+  background: #121511;
+  border: 1px solid #424b32;
+  border-radius: 15px;
+  padding: 27px;
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.sasa-tag {
+  border: 1px solid #424b32;
+  border-radius: 15px;
+  padding: 8px 14px;
+}
         .sasa-modal h2 { margin-top: 0; }
         .sasa-field { display: grid; gap: 7px; margin: 15px 0; }
         .sasa-field label { color: #c5c9bb; font-size: 13px; font-weight: 700; }
@@ -634,22 +795,63 @@ body {
           </div>
         </nav>
 
-        <header className="sasa-hero">
-          <span className="sasa-tag">CREATIVE DESIGNER & VIDEO EDITOR</span>
-          <h1>
-            {settings.hero_title}
-          </h1>
-          <p>
-  {arabic
-    ? 'أهلاً بك في معرض أعمال SASA DESIGN. تصميمات إبداعية ومونتاج فيديو بهوية بصرية مميزة.'
-    : settings.hero_description}
-</p>
-          <a href="#projects">
-            <button className="sasa-btn sasa-primary">
-              {arabic ? 'شاهد أعمالي' : 'EXPLORE MY WORK'} ↗
-            </button>
-          </a>
-        </header>
+       
+<header className="sasa-hero">
+  <div className="sasa-hero-composition">
+
+    <div className="sasa-hero-copy">
+      <span className="sasa-tag">
+        CREATIVE DESIGNER & VIDEO EDITOR
+      </span>
+
+      <h1>{settings.hero_title}</h1>
+
+      <p>
+        {arabic
+          ? 'أهلاً بك في معرض أعمال SASA DESIGN. تصميمات إبداعية ومونتاج فيديو بهوية بصرية مميزة.'
+          : settings.hero_description}
+      </p>
+
+     
+<div
+  className="sasa-hero-buttons"
+  style={{
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '16px',
+    marginTop: '30px',
+    width: 'fit-content'
+  }}
+>
+  <a href="#projects" className="sasa-hero-button-link">
+    <button className="sasa-btn sasa-primary">
+      {arabic ? 'شاهد أعمالي' : 'EXPLORE MY WORK'} ↗
+    </button>
+  </a>
+
+  <button
+    type="button"
+    className="sasa-btn sasa-about-button"
+    onClick={() => setAboutModalOpen(true)}
+  >
+    {arabic ? 'اعرف أكتر عن حودا صاصا' : 'MORE ABOUT HOUDA SASA'} ↗
+   </button>
+</div>
+</div>
+
+{settings.about_image_url && (
+      <div className="sasa-hero-portrait">
+        <img
+          src={settings.about_image_url}
+          alt="HOUDA SASA"
+        />
+      </div>
+    )}
+
+  </div>
+</header>
+
 <section className="sasa-section" id="sasa-community">
   <div className="sasa-section-head">
     <div>
@@ -688,7 +890,7 @@ body {
     </div>
   )}
 </section>
-        <section className="sasa-section" id="projects">
+       <section className="sasa-section" id="projects" style={{ paddingTop: '50px' }}>
           <div className="sasa-section-head">
             <div>
               <span className="sasa-tag">PORTFOLIO</span>
@@ -708,11 +910,22 @@ body {
               {projects.map((project) => (
                 <article className="sasa-card" key={project.id}>
                   {project.image_url && (
-                    <img src={project.image_url} alt={project.title} loading="lazy" />
+                    <img
+  src={project.image_url}
+  alt={project.title}
+  loading="lazy"
+  onClick={() => setSelectedProject(project)}
+  style={{ cursor: 'pointer' }}
+/>
                   )}
                   <div className="sasa-card-content">
                     <div className="sasa-category">{project.category}</div>
-                    <h3>{project.title}</h3>
+                    <h3
+  onClick={() => setSelectedProject(project)}
+  style={{ cursor: 'pointer' }}
+>
+  {project.title}
+</h3>
 
                     {getVideoEmbed(project.video_url) && (
                       <iframe
@@ -741,41 +954,170 @@ body {
         </section>
 
         
-<section className="sasa-about">
-  <span className="sasa-tag">ABOUT SASA</span>
+{aboutModalOpen && (
+  <div
+    onClick={() => setAboutModalOpen(false)}
+    style={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 99999,
+      background: 'rgba(0,0,0,0.88)',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+      overflowY: 'auto',
+    }}
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        background: '#111511',
+        color: '#fff',
+        width: '100%',
+        maxWidth: 900,
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        padding: 25,
+        borderRadius: 18,
+        border: '1px solid #C6FF42',
+        position: 'relative',
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setAboutModalOpen(false)}
+        style={{
+          position: 'sticky',
+          top: 0,
+          float: 'right',
+          background: '#C6FF42',
+          color: '#000',
+          border: 0,
+          borderRadius: 8,
+          padding: '10px 16px',
+          cursor: 'pointer',
+          fontWeight: 'bold',
+        }}
+      >
+        ✕
+      </button>
 
-  <h2>
-    {settings.about_name || (arabic ? 'أنا صانع أفكار بصرية.' : 'I CREATE VISUAL IMPACT.')}
-  </h2>
+      <span className="sasa-tag">ABOUT SASA</span>
 
-  {settings.about_role && <h3>{settings.about_role}</h3>}
+      <h2>
+        {settings.about_name || (arabic ? 'أنا صانع أفكار بصرية.' : 'I CREATE VISUAL IMPACT.')}
+      </h2>
 
-  <p>{settings.about_bio || settings.about_text}</p>
+      {settings.about_role && <h3>{settings.about_role}</h3>}
 
-  {settings.about_image_url && (
-    <div className="sasa-about-profile">
-      <img
-        src={settings.about_image_url}
-        alt={settings.about_name || 'SASA'}
-        style={{ width: '100%', maxWidth: 350, borderRadius: 16, objectFit: 'cover' }}
-      />
+      <p>{settings.about_bio || settings.about_text}</p>
+
+      {settings.about_image_url && (
+        <div className="sasa-about-profile">
+          <img
+            src={settings.about_image_url}
+            alt={settings.about_name || 'SASA'}
+            style={{ width: '100%', maxWidth: 350, borderRadius: 16, objectFit: 'cover' }}
+          />
+        </div>
+      )}
+
+      {Array.isArray(settings.about_gallery) && settings.about_gallery.length > 0 && (
+        <div className="sasa-about-gallery">
+          {settings.about_gallery.map((image, index) => (
+            <img
+              key={index}
+              src={image}
+              alt={`SASA Gallery ${index + 1}`}
+              style={{ width: '100%', maxWidth: 250, borderRadius: 12, objectFit: 'cover' }}
+            />
+          ))}
+        </div>
+      )}
     </div>
-  )}
+  </div>
+)}
+{selectedProject && (
+  <div
+    onClick={() => setSelectedProject(null)}
+    style={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 100000,
+      background: 'rgba(0,0,0,0.92)',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+      overflowY: 'auto',
+    }}
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        width: '100%',
+        maxWidth: 900,
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        background: '#111',
+        border: '1px solid #C6FF42',
+        borderRadius: 18,
+        padding: 20,
+        position: 'relative',
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setSelectedProject(null)}
+        style={{
+          float: 'right',
+          background: '#C6FF42',
+          color: '#000',
+          border: 0,
+          borderRadius: 8,
+          padding: '10px 16px',
+          cursor: 'pointer',
+          fontWeight: 'bold',
+        }}
+      >
+        ✕
+      </button>
 
-  {Array.isArray(settings.about_gallery) && settings.about_gallery.length > 0 && (
-    <div className="sasa-about-gallery">
-      {settings.about_gallery.map((image, index) => (
-        <img
-          key={index}
-          src={image}
-          alt={`SASA Gallery ${index + 1}`}
-          style={{ width: '100%', maxWidth: 250, borderRadius: 12, objectFit: 'cover' }}
-        />
-      ))}
+      <h2>{selectedProject.title}</h2>
+      <p>{selectedProject.category}</p>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: 15,
+          marginTop: 20,
+        }}
+      >
+       {[
+  selectedProject.image_url,
+  ...(Array.isArray(selectedProject.gallery_urls)
+    ? selectedProject.gallery_urls
+    : [])
+].filter(Boolean).map((image, index) => (
+  <img
+    key={index}
+    src={image}
+    alt={`${selectedProject.title} ${index + 1}`}
+    loading="lazy"
+    style={{
+      width: '100%',
+      height: 180,
+      borderRadius: 12,
+     objectFit: 'contain',
+    }}
+  />
+))}
+      </div>
     </div>
-  )}
-</section>
-
+  </div>
+)}
 
        
 <footer className="sasa-footer">
@@ -1045,7 +1387,15 @@ body {
                       required
                     />
                   </div>
-
+<div className="sasa-field">
+  <label>Project Gallery (Multiple Images)</label>
+  <input
+    type="file"
+    accept="image/*"
+    multiple
+    onChange={(e) => setGalleryFiles(Array.from(e.target.files || []))}
+  />
+</div>
                   <div className="sasa-field">
                     <label>YouTube video URL (optional)</label>
                     <input
@@ -1132,6 +1482,17 @@ body {
               />
             </div>
             <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
+              <div className="sasa-field">
+  <label>Add More Project Images</label>
+  <input
+    type="file"
+    accept="image/*"
+    multiple
+    onChange={(e) =>
+      setEditGalleryFiles(Array.from(e.target.files || []))
+    }
+  />
+</div>
               {busy ? 'Saving...' : 'SAVE CHANGES'}
             </button>
             <button className="sasa-btn" type="button" onClick={() => setEditing(null)} style={{ marginInlineStart: 8 }}>
