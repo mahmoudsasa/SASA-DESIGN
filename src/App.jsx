@@ -548,6 +548,63 @@ async function saveEdit(event) {
         }
         .sasa-logo { font-size: 25px; font-weight: 900; letter-spacing: 1px; }
       .sasa-logo span { color: var(--primary-color, #c6ff42); }
+      .sasa-logo {
+  animation: sasaLuxuryPulse 4s ease-in-out infinite;
+  transform-origin: center;
+  filter: drop-shadow(0 0 5px rgba(198, 255, 66, 0.18));
+  transition: filter 0.4s ease;
+}
+
+.sasa-logo:hover {
+  filter:
+    drop-shadow(0 0 8px rgba(198, 255, 66, 0.45))
+    drop-shadow(0 0 18px rgba(198, 255, 66, 0.2));
+}
+
+@keyframes sasaLuxuryPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 4px rgba(198, 255, 66, 0.15));
+  }
+  50% {
+    transform: scale(1.035);
+    filter: drop-shadow(0 0 12px rgba(198, 255, 66, 0.35));
+  }
+}
+  .sasa-logo {
+  position: relative;
+  overflow: hidden;
+}
+
+.sasa-logo::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: -75%;
+  width: 45%;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.5),
+    transparent
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: sasaLogoShine 5.5s ease-in-out infinite;
+}
+
+@keyframes sasaLogoShine {
+  0%, 65% {
+    transform: translateX(0) skewX(-22deg);
+    opacity: 0;
+  }
+  72% { opacity: 1; }
+  100% {
+    transform: translateX(420%) skewX(-22deg);
+    opacity: 0;
+  }
+}
         .sasa-actions { display: flex; gap: 10px; align-items: center; }
         .sasa-btn {
           border: 1px solid #41483a; background: transparent; color: white;
@@ -577,7 +634,7 @@ async function saveEdit(event) {
   flex-wrap: wrap;
   align-items: center;
   gap: 18px;
-  margin-top: 30px;
+  margin-top: 25px;
 }
 
 .sasa-hero-buttons a {
@@ -668,7 +725,7 @@ async function saveEdit(event) {
           background: #11130f; border: 1px solid #282d23;
           border-radius: 13px; overflow: hidden;
         }
-        .sasa-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+        .sasa-card img { width: 100%; aspect-ratio: 1/1; object-fit: contain; display: block; }
         .sasa-card-content { padding: 17px; }
         .sasa-card h3 { margin: 0 0 7px; font-size: 19px; }
         .sasa-category { color: #c6ff42; font-size: 12px; font-weight: 800; }
@@ -764,7 +821,56 @@ body {
   background: var(--background-color, #090b09) !important;
   color: var(--text-color, #f1f2ec) !important;
 }
+.sasa-brand-marquee {
+  position: relative;
+  left: 0;
+  right: 0;
+  top: auto;
+  margin-top: 30px;
+  height: 20px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
 
+.sasa-brand-track {
+  display: flex;
+  width: max-content;
+  direction: ltr;
+  animation: sasaMarquee 24s linear infinite;
+}
+
+.sasa-brand-track span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding-right: 70px;
+  color: var(--primary-color, #c6ff42);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  opacity: 0.65;
+}
+
+@keyframes sasaMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.sasa-logo,
+.sasa-actions {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 480px) {
+  .sasa-brand-marquee {
+    top: 48px;
+  }
+}
 .sasa-logo span,
 .sasa-btn:hover,
 .sasa-tag,
@@ -819,8 +925,20 @@ body {
             </button>
           </div>
         </nav>
-
-       
+ <div className="sasa-brand-marquee">
+            <div className="sasa-brand-track">
+              <span dir={arabic ? 'rtl' : 'ltr'}>
+                {arabic
+                  ? 'صاصا ديزاين — حيث يتحول الإبداع إلى هوية بصرية — تصميم جرافيك • مونتاج فيديو • إخراج إبداعي'
+                  : 'SASA DESIGN — WHERE CREATIVITY MEETS VISUAL IDENTITY — GRAPHIC DESIGN • VIDEO EDITING • CREATIVE DIRECTION'}
+              </span>
+              <span dir={arabic ? 'rtl' : 'ltr'} aria-hidden="true">
+                {arabic
+                  ? 'صاصا ديزاين — حيث يتحول الإبداع إلى هوية بصرية — تصميم جرافيك • مونتاج فيديو • إخراج إبداعي'
+                  : 'SASA DESIGN — WHERE CREATIVITY MEETS VISUAL IDENTITY — GRAPHIC DESIGN • VIDEO EDITING • CREATIVE DIRECTION'}
+              </span>
+            </div>
+          </div>
 <header className="sasa-hero">
   <div className="sasa-hero-composition">
 
