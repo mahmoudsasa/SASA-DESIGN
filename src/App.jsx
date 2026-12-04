@@ -682,18 +682,43 @@ async function saveEdit(event) {
           border-top: 1px solid #282d23; padding: 30px 0;
           color: #8e9386; font-size: 13px;
         }
-        .sasa-modal-bg {
-          position: fixed; inset: 0; background: #000c; z-index: 20;
-          display: grid; place-items: center; padding: 18px; overflow-y: auto;
-        }
-        .sasa-modal {
-  background: #121511;
-  border: 1px solid #424b32;
-  border-radius: 15px;
+.sasa-modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 5, 0.38);;
+ backdrop-filter: blur(24px);
+-webkit-backdrop-filter: blur(24px);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow-y: auto;
+  animation: sasaBlurIn 0.3s ease;
+}
+
+.sasa-modal {
+  background: rgba(18, 21, 17, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(198, 255, 66, 0.25);
+  border-radius: 20px;
   padding: 27px;
   width: min(520px, 100%);
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.55),
+              0 0 30px rgba(198, 255, 66, 0.06);
+}
+
+@keyframes sasaBlurIn {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(24px);
+  }
 }
 
 .sasa-tag {
@@ -961,7 +986,9 @@ body {
       position: 'fixed',
       inset: 0,
       zIndex: 99999,
-      background: 'rgba(0,0,0,0.88)',
+      background: 'rgba(5, 8, 5, 0.45)',
+backdropFilter: 'blur(18px)',
+WebkitBackdropFilter: 'blur(18px)',
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
@@ -972,7 +999,10 @@ body {
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        background: '#111511',
+        background: 'rgba(17, 21, 17, 0.78)',
+backdropFilter: 'blur(24px)',
+WebkitBackdropFilter: 'blur(24px)',
+boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
         color: '#fff',
         width: '100%',
         maxWidth: 900,
@@ -1045,7 +1075,9 @@ body {
       position: 'fixed',
       inset: 0,
       zIndex: 100000,
-      background: 'rgba(0,0,0,0.92)',
+      background: 'rgba(5, 8, 5, 0.45)',
+backdropFilter: 'blur(18px)',
+WebkitBackdropFilter: 'blur(18px)',
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
@@ -1060,7 +1092,10 @@ body {
         maxWidth: 900,
         maxHeight: '90vh',
         overflowY: 'auto',
-        background: '#111',
+        background: 'rgba(17, 21, 17, 0.78)',
+backdropFilter: 'blur(24px)',
+WebkitBackdropFilter: 'blur(24px)',
+boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
         border: '1px solid #C6FF42',
         borderRadius: 18,
         padding: 20,
@@ -1119,7 +1154,96 @@ body {
   </div>
 )}
 
-       
+       {editing && (
+  <div
+    className="sasa-modal-bg"
+    onClick={() => {
+      setEditing(null);
+      setEditGalleryFiles([]);
+    }}
+  >
+    <form
+      className="sasa-modal"
+      onSubmit={saveEdit}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <h2>EDIT PROJECT</h2>
+
+      <div className="sasa-field">
+        <label>Project title</label>
+        <input
+          value={editing.title || ''}
+          onChange={(e) =>
+            setEditing({ ...editing, title: e.target.value })
+          }
+          required
+        />
+      </div>
+
+      <div className="sasa-field">
+        <label>Category</label>
+        <select
+          value={editing.category || 'Graphic Design'}
+          onChange={(e) =>
+            setEditing({ ...editing, category: e.target.value })
+          }
+        >
+          <option>Graphic Design</option>
+          <option>Video Editing</option>
+          <option>Logo Design</option>
+          <option>Social Media</option>
+          <option>Other</option>
+        </select>
+      </div>
+
+      <div className="sasa-field">
+        <label>YouTube video URL (optional)</label>
+        <input
+          type="url"
+          value={editing.video_url || ''}
+          onChange={(e) =>
+            setEditing({ ...editing, video_url: e.target.value })
+          }
+          placeholder="https://www.youtube.com/watch?v=..."
+        />
+      </div>
+
+      <div className="sasa-field">
+        <label>Add More Project Images</label>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={(e) =>
+            setEditGalleryFiles(Array.from(e.target.files || []))
+          }
+        />
+      </div>
+
+      <button
+        className="sasa-btn sasa-primary"
+        type="submit"
+        disabled={busy}
+      >
+        {busy ? 'Saving...' : 'SAVE CHANGES'}
+      </button>
+
+      <button
+        className="sasa-btn"
+        type="button"
+        style={{ marginTop: 10 }}
+        onClick={() => {
+          setEditing(null);
+          setEditGalleryFiles([]);
+        }}
+      >
+        CANCEL
+      </button>
+
+      {message && <p className="sasa-message">{message}</p>}
+    </form>
+  </div>
+)}
 <footer className="sasa-footer">
   <div className="sasa-logo">
     {settings.logo_url ? (
@@ -1337,27 +1461,31 @@ body {
     />
   </div>
 
-  <button
-    className="sasa-btn sasa-primary"
-    type="submit"
-    disabled={settingsSaving || settingsLoading}
-  >  <div className="sasa-field">
-    <label>Community Statistics Visibility</label>
-    <select
-      value={settings.community_stats_public ? 'public' : 'admin'}
-      onChange={(e) =>
-        setSettings({
-          ...settings,
-          community_stats_public: e.target.value === 'public',
-        })
-      }
-    >
-      <option value="public">Show to Everyone</option>
-      <option value="admin">Admin Only</option>
-    </select>
-  </div>
-    {settingsSaving ? 'SAVING...' : 'SAVE WEBSITE SETTINGS'}
-  </button>
+ 
+<div className="sasa-field">
+  <label>Community Statistics Visibility</label>
+  <select
+    value={settings.community_stats_public ? 'public' : 'admin'}
+    onChange={(e) =>
+      setSettings({
+        ...settings,
+        community_stats_public: e.target.value === 'public',
+      })
+    }
+  >
+    <option value="public">Show to Everyone</option>
+    <option value="admin">Admin Only</option>
+  </select>
+</div>
+
+<button
+  className="sasa-btn sasa-primary"
+  type="submit"
+  disabled={settingsSaving || settingsLoading}
+>
+  {settingsSaving ? 'SAVING...' : 'SAVE WEBSITE SETTINGS'}
+</button>
+
 </form>
 
 <hr style={{ borderColor: '#41483a', margin: '25px 0' }} />
@@ -1438,69 +1566,13 @@ body {
                   />
                 </div>
                 <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
-                  {busy ? 'Signing in...' : 'LOGIN'}
-                </button>
-              </form>
-            )}
-
-            {message && <p className="sasa-message">{message}</p>}
+  {busy ? 'Signing in...' : 'LOGIN'}
+</button>
+                </form>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-
-      {editing && (
-        <div className="sasa-modal-bg" onClick={() => setEditing(null)}>
-          <form className="sasa-modal" onSubmit={saveEdit} onClick={(e) => e.stopPropagation()}>
-            <h2>EDIT PROJECT</h2>
-            <div className="sasa-field">
-              <label>Project title</label>
-              <input
-                value={editing.title || ''}
-                onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                required
-              />
-            </div>
-            <div className="sasa-field">
-              <label>Category</label>
-              <select
-                value={editing.category || 'Graphic Design'}
-                onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-              >
-                <option>Graphic Design</option>
-                <option>Video Editing</option>
-                <option>Logo Design</option>
-                <option>Social Media</option>
-                <option>Other</option>
-              </select>
-            </div>
-            <div className="sasa-field">
-              <label>YouTube video URL</label>
-              <input
-                value={editing.video_url || ''}
-                onChange={(e) => setEditing({ ...editing, video_url: e.target.value })}
-                placeholder="https://www.youtube.com/watch?v=..."
-              />
-            </div>
-            <button className="sasa-btn sasa-primary" type="submit" disabled={busy}>
-              <div className="sasa-field">
-  <label>Add More Project Images</label>
-  <input
-    type="file"
-    accept="image/*"
-    multiple
-    onChange={(e) =>
-      setEditGalleryFiles(Array.from(e.target.files || []))
-    }
-  />
-</div>
-              {busy ? 'Saving...' : 'SAVE CHANGES'}
-            </button>
-            <button className="sasa-btn" type="button" onClick={() => setEditing(null)} style={{ marginInlineStart: 8 }}>
-              CANCEL
-            </button>
-          </form>
-        </div>
-      )}
+        )}
     </div>
   );
 }
