@@ -1168,7 +1168,78 @@ boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
       onClick={(e) => e.stopPropagation()}
     >
       <h2>EDIT PROJECT</h2>
+{(editing.image_url || (Array.isArray(editing.gallery_urls) && editing.gallery_urls.length > 0)) && (
+  <div className="sasa-field">
+    <label>CURRENT PROJECT IMAGES</label>
 
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))',
+      gap: 12,
+    }}>
+      {editing.image_url && (
+  <div style={{
+    position: 'relative',
+    border: '1px solid #b58b45',
+    borderRadius: 10,
+    overflow: 'hidden',
+  }}>
+    <img
+      src={editing.image_url}
+      alt="Project cover"
+      style={{
+        width: '100%',
+        height: 110,
+        objectFit: 'contain',
+        display: 'block',
+      }}
+    />
+    <div style={{
+      padding: 6,
+      textAlign: 'center',
+      fontSize: 11,
+      color: '#d6b46a',
+    }}>
+      COVER IMAGE
+    </div>
+  </div>
+)}
+      {editing.gallery_urls.map((imageUrl, index) => (
+        <div key={`${imageUrl}-${index}`} style={{
+          position: 'relative',
+          border: '1px solid #41483a',
+          borderRadius: 10,
+          overflow: 'hidden',
+        }}>
+          <img
+            src={imageUrl}
+            alt={`Project image ${index + 1}`}
+            style={{
+              width: '100%',
+              height: 110,
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+
+          <button
+            type="button"
+            className="sasa-btn"
+            style={{ width: '100%', borderRadius: 0 }}
+            onClick={() => setEditing({
+              ...editing,
+              gallery_urls: editing.gallery_urls.filter(
+                (_, i) => i !== index
+              ),
+            })}
+          >
+            REMOVE
+          </button>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
       <div className="sasa-field">
         <label>Project title</label>
         <input
