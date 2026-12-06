@@ -1,4 +1,4 @@
-
+﻿
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
@@ -1589,6 +1589,28 @@ boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
 
 <div className="sasa-field">
   <label>About Gallery Images</label>
+  {Array.isArray(settings.about_gallery) && settings.about_gallery.length > 0 && (
+  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 15 }}>
+    {settings.about_gallery.map((image, index) => (
+      <div key={index}>
+        <img
+          src={image}
+          alt={`About ${index + 1}`}
+          style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 10 }}
+        />
+        <button
+          type="button"
+          onClick={() => setSettings(prev => ({
+            ...prev,
+            about_gallery: prev.about_gallery.filter((_, i) => i !== index)
+          }))}
+        >
+          Remove
+        </button>
+      </div>
+    ))}
+  </div>
+)}
   <input
     type="file"
     accept="image/*"
