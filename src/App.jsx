@@ -1,4 +1,4 @@
-﻿
+
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
@@ -26,6 +26,10 @@ const [achievementImage, setAchievementImage] = useState(null);
   const [language, setLanguage] = useState('en');
   const [message, setMessage] = useState('');
   const [visitorId, setVisitorId] = useState('');
+  const [activeProjectCategory, setActiveProjectCategory] = useState('All');
+  const [projectLikes, setProjectLikes] = useState({});
+  const [likedProjects, setLikedProjects] = useState({});
+  const [likeLoading, setLikeLoading] = useState({});
 const [isFollowing, setIsFollowing] = useState(false);
 const [siteStats, setSiteStats] = useState({
   followers: 0,
@@ -53,6 +57,7 @@ about_gallery: [],
   facebook_url: '',
   youtube_url: '',
 community_stats_public: true,
+  project_likes_public: true,
 primary_color: '#C6FF42',
   background_color: '#090B09',
   text_color: '#F1F2EC',
@@ -146,6 +151,24 @@ useEffect(() => {
     if (!followError) {
       setIsFollowing(Boolean(followData));
     }
+
+    const { data: likesData, error: likesError } = await supabase.rpc(
+      'get_project_likes',
+      { p_visitor_id: visitorId }
+    );
+
+    if (!likesError && likesData) {
+      const counts = {};
+      const liked = {};
+
+      likesData.forEach((item) => {
+        counts[item.project_id] = item.likes_count;
+        liked[item.project_id] = item.liked_by_visitor;
+      });
+
+            setProjectLikes(counts);
+      setLikedProjects(liked);
+    }
   }
 
   loadVisitorData();
@@ -176,6 +199,26 @@ if (!isFollowing) {
   }
 
   setFollowLoading(false);
+}
+
+async function likeProject(projectId) {
+  if (!visitorId || likeLoading[projectId] || likedProjects[projectId]) return;
+
+  setLikeLoading((prev) => ({ ...prev, [projectId]: true }));
+
+  const { data, error } = await supabase.rpc('add_project_like', {
+    p_project_id: projectId,
+    p_visitor_id: visitorId,
+  });
+
+  if (error) {
+    setMessage('Like error: ' + error.message);
+  } else {
+    setLikedProjects((prev) => ({ ...prev, [projectId]: true }));
+    setProjectLikes((prev) => ({ ...prev, [projectId]: data }));
+  }
+
+  setLikeLoading((prev) => ({ ...prev, [projectId]: false }));
 }
 
   async function loadProjects() {
@@ -1202,7 +1245,32 @@ body {
             <p className="sasa-muted">{projects.length} PROJECTS</p>
           </div>
 
-          {loading ? (
+          <div style={{
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 10,
+  marginBottom: 25
+}}>
+  {['All', 'Graphic Design', 'Video Editing', 'Logo Design', 'Social Media', 'Other'].map((category) => (
+    <button
+      key={category}
+      type="button"
+      onClick={() => setActiveProjectCategory(category)}
+      style={{
+        padding: '9px 16px',
+        borderRadius: 30,
+        border: activeProjectCategory === category ? '1px solid #C6FF42' : '1px solid #444',
+        background: activeProjectCategory === category ? '#C6FF42' : 'transparent',
+        color: activeProjectCategory === category ? '#090B09' : '#F1F2EC',
+        fontWeight: 800,
+        cursor: 'pointer'
+      }}
+    >
+      {category === 'All' ? (arabic ? '\u0643\u0644 \u0627\u0644\u0623\u0639\u0645\u0627\u0644' : 'ALL') : category}
+    </button>
+  ))}
+</div>
+{loading ? (
             <div className="sasa-empty">Loading projects...</div>
           ) : projects.length === 0 ? (
             <div className="sasa-empty">
@@ -1210,7 +1278,12 @@ body {
             </div>
           ) : (
             <div className="sasa-grid">
-              {projects.map((project) => (
+              {projects
+  .filter((project) =>
+    activeProjectCategory === 'All' ||
+    project.category === activeProjectCategory
+  )
+  .map((project) => (
                 <article className="sasa-card" key={project.id}>
                   {project.image_url && (
                     <img
@@ -1235,6 +1308,34 @@ body {
 >
   {project.title}
 </h3>
+<div style={{
+  display: 'flex',
+  alignItems: 'center',
+  gap: 9,
+  margin: '12px 0 18px'
+}}>
+  <button
+    type="button"
+    onClick={() => likeProject(project.id)}
+    disabled={!visitorId || likeLoading[project.id] || likedProjects[project.id]}
+    style={{
+      background: 'transparent',
+      border: 'none',
+      color: likedProjects[project.id] ? '#ff4d6d' : '#ffffff',
+      fontSize: 23,
+      cursor: likedProjects[project.id] ? 'default' : 'pointer',
+      padding: 0,
+      transition: 'transform 0.2s ease'
+    }}
+  >
+    {likedProjects[project.id] ? '\u2764\uFE0F' : '\u2661'}
+  </button>
+  {settings.project_likes_public && (
+    <span style={{ color: '#C6FF42', fontWeight: 800 }}>
+      {projectLikes[project.id] || 0}
+    </span>
+  )}
+</div>
 
                     {getVideoEmbed(project.video_url) && (
                       <iframe
@@ -1952,6 +2053,22 @@ boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
   >
     <option value="public">Show to Everyone</option>
     <option value="admin">Admin Only</option>
+  </select>
+</div>
+
+<div className="sasa-field">
+  <label>Project Likes Count Visibility</label>
+  <select
+    value={settings.project_likes_public ? 'public' : 'hidden'}
+    onChange={(e) =>
+      setSettings({
+        ...settings,
+        project_likes_public: e.target.value === 'public',
+      })
+    }
+  >
+    <option value="public">Show to Everyone</option>
+    <option value="hidden">Hide Likes Count</option>
   </select>
 </div>
 
