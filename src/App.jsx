@@ -62,6 +62,46 @@ primary_color: '#C6FF42',
 const [settings, setSettings] = useState(defaultSettings);
 const [aboutModalOpen, setAboutModalOpen] = useState(false);
 const [selectedProject, setSelectedProject] = useState(null);
+const [selectedProjectImageIndex, setSelectedProjectImageIndex] = useState(0);
+
+useEffect(() => {
+  if (!selectedProject) return;
+
+  const projectImages = [
+    selectedProject.image_url,
+    ...(Array.isArray(selectedProject.gallery_urls)
+      ? selectedProject.gallery_urls
+      : [])
+  ].filter(Boolean);
+
+  const handleGalleryKeys = (event) => {
+    if (event.key === 'Escape') {
+      setSelectedProject(null);
+      return;
+    }
+
+    if (projectImages.length <= 1) return;
+
+    if (event.key === 'ArrowRight') {
+      setSelectedProjectImageIndex(current =>
+        (current + 1) % projectImages.length
+      );
+    }
+
+    if (event.key === 'ArrowLeft') {
+      setSelectedProjectImageIndex(current =>
+        (current - 1 + projectImages.length) % projectImages.length
+      );
+    }
+  };
+
+  window.addEventListener('keydown', handleGalleryKeys);
+
+  return () => {
+    window.removeEventListener('keydown', handleGalleryKeys);
+  };
+}, [selectedProject]);
+
 useEffect(() => {
   document.documentElement.style.setProperty('--primary-color', settings.primary_color);
   document.documentElement.style.setProperty('--background-color', settings.background_color);
@@ -1057,14 +1097,20 @@ body {
   src={project.image_url}
   alt={project.title}
   loading="lazy"
-  onClick={() => setSelectedProject(project)}
+  onClick={() => {
+  setSelectedProjectImageIndex(0);
+  setSelectedProject(project);
+}}
   style={{ cursor: 'pointer' }}
 />
                   )}
                   <div className="sasa-card-content">
                     <div className="sasa-category">{project.category}</div>
                     <h3
-  onClick={() => setSelectedProject(project)}
+  onClick={() => {
+  setSelectedProjectImageIndex(0);
+  setSelectedProject(project);
+}}
   style={{ cursor: 'pointer' }}
 >
   {project.title}
@@ -1240,34 +1286,134 @@ boxShadow: '0 25px 80px rgba(0,0,0,0.55)',
       <h2>{selectedProject.title}</h2>
       <p>{selectedProject.category}</p>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: 15,
-          marginTop: 20,
-        }}
-      >
-       {[
-  selectedProject.image_url,
-  ...(Array.isArray(selectedProject.gallery_urls)
-    ? selectedProject.gallery_urls
-    : [])
-].filter(Boolean).map((image, index) => (
-  <img
-    key={index}
-    src={image}
-    alt={`${selectedProject.title} ${index + 1}`}
-    loading="lazy"
-    style={{
-      width: '100%',
-      height: 180,
-      borderRadius: 12,
-     objectFit: 'contain',
-    }}
-  />
-))}
-      </div>
+     
+{(() => {
+  const projectImages = [
+    selectedProject.image_url,
+    ...(Array.isArray(selectedProject.gallery_urls)
+      ? selectedProject.gallery_urls
+      : [])
+  ].filter(Boolean);
+
+  const currentIndex = Math.min(
+    selectedProjectImageIndex,
+    projectImages.length - 1
+  );
+
+  return (
+    <div style={{ marginTop: 20 }}>
+      {projectImages.length > 0 && (
+        <>
+          <div style={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 250,
+            background: 'rgba(0,0,0,0.25)',
+            borderRadius: 14,
+            padding: 10
+          }}>
+            <img
+              src={projectImages[currentIndex]}
+              alt={`${selectedProject.title} ${currentIndex + 1}`}
+              style={{
+                width: '100%',
+                maxHeight: '60vh',
+                objectFit: 'contain',
+                borderRadius: 10
+              }}
+            />
+
+            {projectImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProjectImageIndex(
+                    (currentIndex - 1 + projectImages.length) % projectImages.length
+                  )}
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: '#C6FF42',
+                    color: '#000',
+                    border: 0,
+                    borderRadius: '50%',
+                    width: 42,
+                    height: 42,
+                    fontSize: 24,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ‹
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedProjectImageIndex(
+                    (currentIndex + 1) % projectImages.length
+                  )}
+                  style={{
+                    position: 'absolute',
+                    right: 12,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: '#C6FF42',
+                    color: '#000',
+                    border: 0,
+                    borderRadius: '50%',
+                    width: 42,
+                    height: 42,
+                    fontSize: 24,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ›
+                </button>
+              </>
+            )}
+          </div>
+
+          <p style={{ textAlign: 'center', color: '#C6FF42' }}>
+            {currentIndex + 1} / {projectImages.length}
+          </p>
+
+          {projectImages.length > 1 && (
+            <div style={{
+              display: 'flex',
+              gap: 10,
+              overflowX: 'auto',
+              padding: '10px 0'
+            }}>
+              {projectImages.map((image, index) => (
+                <img
+                  key={index}
+                  src={image}
+                  alt={`Thumbnail ${index + 1}`}
+                  onClick={() => setSelectedProjectImageIndex(index)}
+                  style={{
+                    width: 75,
+                    height: 75,
+                    flexShrink: 0,
+                    objectFit: 'cover',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    border: index === currentIndex
+                      ? '2px solid #C6FF42'
+                      : '2px solid transparent',
+                    opacity: index === currentIndex ? 1 : 0.6
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+})()}
     </div>
   </div>
 )}
