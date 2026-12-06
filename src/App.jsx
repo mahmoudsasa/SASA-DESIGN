@@ -63,7 +63,7 @@ const [settings, setSettings] = useState(defaultSettings);
 const [aboutModalOpen, setAboutModalOpen] = useState(false);
 const [selectedProject, setSelectedProject] = useState(null);
 const [selectedProjectImageIndex, setSelectedProjectImageIndex] = useState(0);
-
+const [followCelebration, setFollowCelebration] = useState(false);
 useEffect(() => {
   if (!selectedProject) return;
 
@@ -101,7 +101,6 @@ useEffect(() => {
     window.removeEventListener('keydown', handleGalleryKeys);
   };
 }, [selectedProject]);
-
 useEffect(() => {
   document.documentElement.style.setProperty('--primary-color', settings.primary_color);
   document.documentElement.style.setProperty('--background-color', settings.background_color);
@@ -167,7 +166,10 @@ async function toggleFollow() {
     setMessage('Follow error: ' + error.message);
   } else {
     setIsFollowing(!isFollowing);
-
+if (!isFollowing) {
+  setFollowCelebration(true);
+  setTimeout(() => setFollowCelebration(false), 5000);
+}
     const { data } = await supabase.rpc('get_site_stats');
 
     if (data) setSiteStats(data);
@@ -1073,7 +1075,125 @@ body {
     </div>
   )}
 </section>
+
+{followCelebration && (
+  <div
+    onClick={() => setFollowCelebration(false)}
+    style={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 200000,
+      background: 'rgba(0,0,0,0.72)',
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 20
+    }}
+  >
+    <style>{`
+      @keyframes sasaConfetti {
+        0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+        100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+      }
+      @keyframes sasaWelcome {
+        0% { transform: scale(0.65); opacity: 0; }
+        70% { transform: scale(1.06); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes sasaGlow {
+        0%, 100% { box-shadow: 0 0 20px rgba(198,255,66,0.15); }
+        50% { box-shadow: 0 0 55px rgba(198,255,66,0.45); }
+      }
+    `}</style>
+
+    {Array.from({ length: 32 }).map((_, i) => (
+      <span
+        key={i}
+        style={{
+          position: 'absolute',
+          top: '-20px',
+          left: `${(i * 37) % 100}%`,
+          width: i % 3 === 0 ? 10 : 7,
+          height: i % 3 === 0 ? 15 : 9,
+          borderRadius: 3,
+          background: ['#C6FF42', '#ffffff', '#ffcc33', '#ff5c8a', '#42d9ff'][i % 5],
+          animation: `sasaConfetti ${3 + (i % 4)}s linear ${(i % 8) * 0.18}s infinite`
+        }}
+      />
+    ))}
+
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: 'relative',
+        zIndex: 2,
+        width: '100%',
+        maxWidth: 480,
+        padding: '45px 25px',
+        textAlign: 'center',
+        background: 'rgba(17,21,17,0.92)',
+        border: '1px solid #C6FF42',
+        borderRadius: 25,
+        animation: 'sasaWelcome 0.65s ease, sasaGlow 2s infinite'
+      }}
+    >
+      <div style={{ fontSize: 65, marginBottom: 15 }}>
+        🎉
+      </div>
+
+      <div style={{
+        color: '#C6FF42',
+        fontSize: 13,
+        letterSpacing: 4,
+        fontWeight: 900,
+        marginBottom: 15
+      }}>
+        SASA COMMUNITY
+      </div>
+
+      <h2 style={{
+        color: '#fff',
+        fontSize: 30,
+        margin: '0 0 15px'
+      }}>
+        {arabic ? 'نورت عيلتنا! ❤️' : 'WELCOME TO THE FAMILY! ❤️'}
+      </h2>
+
+      <p style={{
+        color: '#d0d0d0',
+        fontSize: 16,
+        lineHeight: 1.8,
+        marginBottom: 25
+      }}>
+        {arabic
+          ? 'مبسوطين إنك بقيت جزء من مجتمع SASA DESIGN. وجودك يشرفنا!'
+          : 'You are now part of SASA DESIGN community. We are happy to have you!'}
+      </p>
+
+      <button
+        type="button"
+        onClick={() => setFollowCelebration(false)}
+        style={{
+          background: '#C6FF42',
+          color: '#090B09',
+          border: 0,
+          borderRadius: 30,
+          padding: '13px 35px',
+          fontWeight: 900,
+          fontSize: 15,
+          cursor: 'pointer'
+        }}
+      >
+        {arabic ? 'يلا بينا 🔥' : "LET'S GO 🔥"}
+      </button>
+    </div>
+  </div>
+)}
+
        <section className="sasa-section" id="projects" style={{ paddingTop: '50px' }}>
+        
           <div className="sasa-section-head">
             <div>
               <span className="sasa-tag">PORTFOLIO</span>
